@@ -2,7 +2,7 @@
 :root { --sab: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html { background: var(--bg); }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.4 Nunito, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
+body { min-height: var(--sh, 0px); margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.4 Nunito, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
 [hidden] { display: none !important; }
 h1, h2, p { margin: 0; } h1 { font-size: 29px; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; } h2 { font-size: 17px; font-weight: 800; } b { font-weight: 700; }
 main { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) 18px calc(var(--sab) + 104px); display: flex; flex-direction: column; gap: 14px; }
@@ -52,7 +52,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color:
 /* урок занимает видимую часть экрана: карточка посередине, поле и кнопки внизу под большим пальцем */
 .run main { min-height: min(var(--vh, 100dvh), 780px); padding-top: calc(env(safe-area-inset-top, 0px) + 14px); padding-bottom: calc(var(--sab) + 16px); } .run main:has(.q) { height: min(var(--vh, 100dvh), 780px); } .run main > * { flex-shrink: 0; } .run main > .q { flex: 0 1 280px; min-height: min-content; margin-block: auto; }
 /* открыта клавиатура: всё плотнее, чтобы кнопки остались видны */
-.kb.run main { gap: 10px; padding-top: 10px; padding-bottom: 10px; } .kb .q { padding: 14px 16px; }
+.kb { min-height: 0; } .kb.run main { gap: 10px; padding-top: 10px; padding-bottom: 10px; } .kb .q { padding: 14px 16px; }
 
 .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .cols button { border-radius: 20px; overflow: hidden; background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--box2); padding: 0 0 8px; font-size: 14px; font-weight: 700; } .cols button.on { outline: 3px solid var(--ink); outline-offset: 2px; } .cols svg { width: 100%; margin-bottom: 7px; }
 [data-theme=night] .cols button.on, .cols [data-theme].on { outline-color: var(--ring); }
