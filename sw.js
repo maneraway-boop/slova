@@ -1,8 +1,8 @@
 // Работа без интернета. При каждом обновлении файлов увеличь номер в VERSION и такой же APP_VERSION в app.js,
 // иначе телефон продолжит показывать старую копию.
-const VERSION = 'slova-v1';
-const SHELL = ['./', './index.html', './themes.css', './styles.css', './core.js', './scene.js', './app.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './apple-touch-icon.png', './favicon.png'];
+const VERSION = 'slova-v2';
+const SHELL = ['./', './index.html', './themes.css', './styles.css', './core.js', './scene.js', './app.js', './manifest.webmanifest'];
+const ICONS = ['./icons/icon-192.png', './icons/icon-512.png', './apple-touch-icon.png', './favicon.png']; // без них тоже работает, поэтому ошибка не мешает установке
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap'; // тот же адрес, что в index.html
 
 async function cacheFonts(cache) {
@@ -15,7 +15,7 @@ async function cacheFonts(cache) {
 }
 self.addEventListener('install', (e) => {
   // cache: 'reload' — файлы берутся с сайта: GitHub Pages разрешает браузеру держать старые 10 минут
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))).then(() => cacheFonts(c))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))).then(() => Promise.all([cacheFonts(c), ...ICONS.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))]))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   // На этом же адресе живут другие приложения, поэтому чистим только своё

@@ -1,6 +1,6 @@
 /* Экраны тренажёра. Вся логика уроков — в core.js. Данные лежат только в этом браузере. */
 'use strict';
-const APP_VERSION = 1; // то же число, что в VERSION в sw.js
+const APP_VERSION = 2; // то же число, что в VERSION в sw.js
 const KEY = 'slova-v1', C = window.Core, Art = window.Art, IC = Art.icon, $ = (id) => document.getElementById(id), app = $('app');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pl = (n, a, b, c) => { const d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c); };
@@ -262,6 +262,12 @@ function paintTheme() {
 /* Высота видимой части: с открытой клавиатурой она меньше, и карточка остаётся посередине свободного места */
 const vv = window.visualViewport, fit = () => { const h = Math.round(vv ? vv.height : innerHeight), d = document.documentElement; d.style.setProperty('--vh', h + 'px'); document.body.classList.toggle('kb', h < 480); if (R && $('ans')) window.scrollTo(0, 0); };
 if (vv) vv.addEventListener('resize', fit); fit();
+/* Ошибка iOS 26: окно приложения с экрана «Домой» короче экрана, под ним остаётся пустая полоса. Она сама заменяет нижний отступ, поэтому свой убираем */
+function fixBottomGap() {
+  const gap = screen.height - innerHeight, root = document.documentElement.style;
+  if (navigator.standalone === true && innerHeight > innerWidth && gap >= 30 && gap <= 90) root.setProperty('--sab', '-8px'); else root.removeProperty('--sab');
+}
+fixBottomGap(); window.addEventListener('resize', fixBottomGap); window.addEventListener('pageshow', fixBottomGap);
 window.addEventListener('hashchange', () => { ui.sure = ''; render(); window.scrollTo(0, 0); });
 /* Открыли на следующий день, не закрывая вкладку, или поменяли данные в соседней */
 let seen = C.today(S);
