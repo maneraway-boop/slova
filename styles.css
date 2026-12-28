@@ -1,10 +1,12 @@
-/* «Слова»: тёплое утро в горах. Почти всё нейтральное, коралловый — только прогресс и картинки. Цвета — в themes.css. */
+/* «Слова»: белый фон, сочная зелень, дерево. Цвета — в themes.css. */
 :root { --sab: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html { background: var(--bg); }
 body { min-height: var(--sh, 0px); margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.4 Nunito, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
 [hidden] { display: none !important; }
 h1, h2, p { margin: 0; } h1 { font-size: 29px; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; } h2 { font-size: 17px; font-weight: 800; } b { font-weight: 700; }
+/* часы и батарея в айфоне всегда белые: под ними нужна тёмная полоса */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--top); z-index: 4; }
 main { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) 18px calc(var(--sab) + 104px); display: flex; flex-direction: column; gap: 14px; }
 button, input, textarea { font: inherit; color: inherit; } button { cursor: pointer; border: 0; background: none; padding: 0; transition: transform .12s; } button:active { transform: scale(.975); }
 :focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; }
@@ -12,8 +14,8 @@ svg { display: block; } small, .mut { color: var(--mut); font-size: 14px; }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .box { background: var(--box); border-radius: 24px; padding: 17px 18px; display: flex; flex-direction: column; gap: 11px; }
 
-/* картинка с горами */
-.pic { position: relative; border-radius: 30px; overflow: hidden; aspect-ratio: 336 / 280; background: var(--g2); } .pic > svg { width: 100%; height: 100%; }
+/* картинка с деревом */
+.pic { position: relative; border-radius: 30px; overflow: hidden; aspect-ratio: 336 / 280; background: var(--h2); color: #fff; } .pic > svg { width: 100%; height: 100%; }
 .pic > div { position: absolute; left: 20px; top: 17px; } .sun { transition: transform .8s ease; }
 .big { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -.02em; } .pic b { font-size: 16px; }
 
@@ -26,7 +28,7 @@ svg { display: block; } small, .mut { color: var(--mut); font-size: 14px; }
 
 /* уроки на главном */
 .les { width: 100%; text-align: left; } .les > span:first-child { flex: 1; } .les b, .les small { display: block; } .les b { font-size: 17px; }
-.num { font-size: 25px; font-weight: 800; } .done { width: 36px; height: 36px; border-radius: 18px; background: var(--box2); color: var(--bt); display: grid; place-items: center; } .done svg { width: 20px; height: 20px; }
+.num { font-size: 25px; font-weight: 800; } .done { width: 36px; height: 36px; border-radius: 18px; background: var(--bt); color: var(--btt); display: grid; place-items: center; } .done svg { width: 20px; height: 20px; }
 .bar { display: flex; height: 7px; border-radius: 4px; overflow: hidden; background: var(--box2); } .bar i { display: block; height: 100%; border-radius: 4px; background: var(--ac); transition: width .3s; }
 
 /* поля */
@@ -43,10 +45,16 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color:
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px 6px; justify-items: center; font-size: 13px; } .cal span { color: var(--mut); }
 .cal i { font-style: normal; font-weight: 700; width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; } .cal i.half { box-shadow: inset 0 0 0 2px var(--ac); } .cal i.full { background: var(--ac); color: var(--act); } .cal i.off { opacity: .4; }
 
+/* статистика и ачивки */
+.three { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 6px; } .three b { display: block; font-size: 24px; font-weight: 800; line-height: 1.2; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); } .week > div { height: 142px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; } .week b { font-size: 13px; } .week i { width: 22px; margin-top: 3px; border-radius: 4px 4px 0 0; background: var(--ac); } .week small { font-size: 13px; width: 100%; text-align: center; border-top: 1px solid var(--box2); padding-top: 4px; } .week .now small { color: var(--ink); font-weight: 700; }
+.medals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; } .medals button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; text-align: center; } .medals b { font-size: 14px; line-height: 1.2; margin-top: 4px; } .medals small { font-size: 13px; }
+.medal { flex: none; width: 62px; height: 62px; border-radius: 31px; display: grid; place-items: center; font-size: 19px; font-weight: 800; color: var(--mut); box-shadow: inset 0 0 0 2px var(--box2); } .medal svg { width: 25px; height: 25px; } .medal.got { background: #ffd000; color: #2b2100; box-shadow: inset 0 0 0 3px #ffd000, inset 0 0 0 5px #2b2100; }
+
 /* вопрос */
-.q { position: relative; overflow: hidden; min-height: 192px; border-radius: 30px; padding: 24px 20px; justify-content: center; text-align: center; background: var(--k0); gap: 6px; isolation: isolate; }
-.q > * { position: relative; } .q > svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(3px); transform: scale(1.06); z-index: -2; }
-.q::after { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 85% 60%, var(--k0), transparent); opacity: .68; } .q small { color: var(--qm); }
+.q { position: relative; overflow: hidden; min-height: 192px; border-radius: 30px; padding: 24px 20px; justify-content: center; text-align: center; background: #003f5e; color: #fff; --okc: #9df5bd; --bad: #ffc2b3; gap: 6px; isolation: isolate; }
+.q > * { position: relative; } .q > svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(4px); transform: scale(1.06); z-index: -2; }
+.q::after { content: ""; position: absolute; inset: 0; z-index: -1; background: #00293d; opacity: .45; } .q small { color: #e6f2f7; }
 .q .word { font-size: 31px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; } .q .ans { font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; } .q .ans:empty { display: none; }
 .ok { color: var(--okc); font-weight: 800; } .no { color: var(--bad); font-weight: 800; } .list .no { font-weight: 500; }
 /* урок занимает видимую часть экрана: карточка посередине, поле и кнопки внизу под большим пальцем */
@@ -55,7 +63,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color:
 .kb { min-height: 0; } .kb.run main { gap: 10px; padding-top: 10px; padding-bottom: 10px; } .kb .q { padding: 14px 16px; }
 
 .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .cols button { border-radius: 20px; overflow: hidden; background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--box2); padding: 0 0 8px; font-size: 14px; font-weight: 700; } .cols button.on { outline: 3px solid var(--ink); outline-offset: 2px; } .cols svg { width: 100%; margin-bottom: 7px; }
-[data-theme=night] .cols button.on, .cols [data-theme].on { outline-color: var(--ring); }
+.cols [data-theme].on { outline-color: var(--ring); }
 .acts { display: flex; flex-direction: column; gap: 10px; } #typing { background: none; color: var(--mut); padding: 0 4px; }
 
 #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; padding: 8px 14px calc(var(--sab) + 10px); background: var(--bg); box-shadow: 0 -10px 16px var(--bg); display: grid; grid-template-columns: repeat(5, 1fr); place-items: center; max-width: 480px; margin: 0 auto; }

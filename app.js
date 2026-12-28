@@ -1,15 +1,16 @@
 /* Экраны тренажёра. Вся логика уроков — в core.js. Данные лежат только в этом браузере. */
 'use strict';
-const APP_VERSION = 3; // то же число, что в VERSION в sw.js
+const APP_VERSION = 4; // то же число, что в VERSION в sw.js
 const KEY = 'slova-v1', C = window.Core, Art = window.Art, IC = Art.icon, $ = (id) => document.getElementById(id), app = $('app');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pl = (n, a, b, c) => { const d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c); };
 const words = (n) => pl(n, 'слово', 'слова', 'слов'), join = (a) => a.map(esc).join(', ');
-const THEMES = { lavender: 'Лаванда', sea: 'Море', forest: 'Лес', night: 'Ночь', dawn: 'Рассвет' };
+const THEMES = { day: 'День', dark: 'Ночь' };
 const GROUP = { new: 'новое', learn: 'учу', known: 'знаю', forgot: 'забыл', unsorted: 'не проверено' };
 const NAME = { l1: 'Старые слова', l2: 'Изучение', check: 'Проверка всех слов' };
+const DONE = { l1: (n) => pl(n, 'старое слово', 'старых слова', 'старых слов') + ' повторено', l2: (n) => words(n) + ' в изучении', check: (n) => 'Проверено: ' + words(n) };
 
-let S = load(), ui = { filter: 'all', find: '', limit: 60, addSt: 'new', bulk: '', mode: 'one', sure: '' }, R = null, timer = 0;
+let S = load(), ui = { filter: 'all', find: '', limit: 60, addSt: 'new', bulk: '', mode: 'one', sure: '', ach: false }, R = null, timer = 0;
 
 function load() {
   try { const x = JSON.parse(localStorage.getItem(KEY)); if (C.validBackup(x)) return C.restore(x); if (x) localStorage.setItem(KEY + '-broken', JSON.stringify(x)); } catch (e) { /* пусто или повреждено */ }
@@ -28,17 +29,18 @@ function dayPart() {
   }
   return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 0;
 }
-const picture = (top, sub) => `<section class="pic">${Art.mountains(C.count(S).known / S.set.goal, dayPart())}<div><div class="big">${top}</div><b>${sub}</b></div></section>`;
+const picture = (top, sub) => `<section class="pic">${Art.tree(C.count(S).known / S.set.goal, dayPart())}<div><div class="big">${top}</div><b>${sub}</b></div></section>`;
 
 /* ---------- Сегодня ---------- */
 function lesson(kind, title, about, total, done, note) {
   const x = C.live(S, kind), fix = x && (x.phase === 'review' || x.phase === 'retry'), left = x ? (fix ? x.wrong.length : x.q.length - x.pos) : total;
-  return { kind, title, done, x, note, left, about: done ? 'На сегодня готово' : note || (fix ? 'Осталось перепроверить ошибки' : x ? `Пройдено ${x.pos} из ${x.q.length}` : about) };
+  return { kind, title, done, x, note, left, about: done ? doneText(kind) : note || (fix ? 'Осталось перепроверить ошибки' : x ? `Пройдено ${x.pos} из ${x.q.length}` : about) };
 }
+const doneText = (kind) => { const x = S.sess[kind]; return x && x.phase === 'done' && x.day === C.today(S) ? `Повторено ${x.q.length}, верно ${x.ok}` : 'На сегодня готово'; };
 const lessonBox = (l) => `<button class="box line les" style="flex-direction:row" data-a="start" data-v="${l.kind}" ${!l.done && l.left ? '' : 'disabled'}><span><b>${l.title}</b><small>${l.about}</small></span>${l.done ? `<span class="done">${IC.check}</span>` : `<span class="num">${l.left}</span>`}</button>`;
 function vToday() {
   const c = C.count(S), d = C.dayRec(S), p = C.plan(S), st = C.streak(S);
-  if (!c.all) return head('Слова') + picture('0', `из ${S.set.goal} слов`) + `<p>Это твоя тропа к цели. Точка пойдёт вверх, когда появятся выученные слова.</p>
+  if (!c.all) return head('Слова') + picture('0', `из ${S.set.goal} слов`) + `<p>Это твоё дерево. Чем больше выученных слов, тем больше на нём листьев.</p>
     <button class="btn main" data-a="go" data-v="#add">Добавить слова</button>`;
   const f = p.fromForgot, n = p.fresh - f;
   const about2 = [f && pl(f, 'забытое', 'забытых', 'забытых'), n && pl(n, 'новое', 'новых', 'новых'), p.review && `${p.review} повторить`].filter(Boolean).join(', ') || 'Добавь новые слова';
@@ -96,17 +98,34 @@ function addMany(list, st, extra) {
   return [r.added && `Добавлено: ${r.added}`, r.merged && `дополнено: ${r.merged}`, r.same && `уже были: ${r.same}`].filter(Boolean).join(', ');
 }
 
+/* ---------- Ачивки ---------- */
+const medal = (a) => `<span class="medal ${a.day ? 'got' : ''}">${a.id === 'check' ? IC.check : a.id === 'goal' ? IC.stats : a.need}</span>`;
+const gotBox = (ids) => C.achievements(S).filter((a) => ids.includes(a.id)).map((a) => `<section class="box line" style="flex-direction:row;justify-content:flex-start">${medal(a)}<span><small>Новая ачивка</small><br><b>${a.title}</b></span></section>`).join('');
+/* Свёрнуто: последние полученные и ближайшие; кнопка показывает все */
+function achBox() {
+  const l = C.achievements(S), got = l.filter((a) => a.day), next = l.filter((a) => !a.day).sort((a, b) => b.have / b.need - a.have / a.need);
+  const last = got.slice().sort((a, b) => (a.day < b.day ? 1 : -1)), k = Math.max(3, 6 - next.length), show = ui.ach ? l : last.slice(0, k).concat(next.slice(0, 6 - Math.min(k, last.length)));
+  return `<section class="box"><div class="line"><h2>Ачивки</h2><small>${got.length} из ${l.length}</small></div><div class="medals">${show.map((a) => `<button data-a="ach" data-v="${a.id}">${medal(a)}<b>${a.title}</b><small>${a.day ? 'получена' : `${Math.min(a.have, a.need)} из ${a.need}`}</small></button>`).join('')}</div><button class="btn" data-a="achAll">${ui.ach ? 'Свернуть' : 'Показать все'}</button></section>`;
+}
+const three = (l) => `<section class="box three">${l.map(([v, t]) => `<div><b>${v}</b><small>${t}</small></div>`).join('')}</section>`;
+const pct = (t) => (t.n ? Math.round(t.ok / t.n * 100) + '%' : '–');
+const dayWord = (n) => pl(n, 'день', 'дня', 'дней').replace(/^\d+ /, '') + ' подряд';
+function statBox() {
+  const t = C.totals(S), week = Array.from({ length: 7 }, (_, i) => { const d = C.dayDate(S); d.setDate(d.getDate() - 6 + i); return [d.toLocaleDateString('ru-RU', { weekday: 'short' }), (S.days[C.keyOf(d)] || {}).n || 0]; }), top = Math.max(1, ...week.map((x) => x[1]));
+  return `<section class="box"><h2>Слов повторено по дням</h2><div class="week">${week.map(([d, v], i) => `<div class="${i === 6 ? 'now' : ''}"><b>${v || ''}</b><i style="height:${v ? Math.max(4, v / top * 92) : 0}px"></i><small>${d}</small></div>`).join('')}</div></section>
+    <h2>За всё время</h2>${three([[t.old, 'старых'], [t.st, 'в изучении'], [pct(t), 'верно']])}${three([[t.fin, 'выучено'], [C.streak(S), dayWord(C.streak(S))], [C.bestStreak(S), 'лучшая серия']])}`;
+}
+
 /* ---------- Прогресс ---------- */
 function vStats() {
-  const c = C.count(S), g = S.set.goal, w = (n) => Math.min(100, n / g * 100), now = C.dayDate(S), t = Object.values(S.days);
-  const n = t.reduce((a, d) => a + d.n, 0), ok = t.reduce((a, d) => a + d.ok, 0), hard = S.words.filter((x) => x.err).sort((a, b) => b.err - a.err || a.ok - b.ok).slice(0, 10);
+  const c = C.count(S), g = S.set.goal, w = (n) => Math.min(100, n / g * 100), now = C.dayDate(S);
+  const hard = S.words.filter((x) => x.err).sort((a, b) => b.err - a.err || a.ok - b.ok).slice(0, 10);
   const y = now.getFullYear(), m = now.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, len = new Date(y, m + 1, 0).getDate();
   const cells = Array.from({ length: first }, () => '<span></span>').concat(Array.from({ length: len }, (_, i) => { const d = S.days[C.keyOf(new Date(y, m, i + 1))]; return `<i class="${i + 1 > now.getDate() ? 'off' : d && d.n ? (d.l2 && (d.l1 || d.check || d.cn) ? 'full' : 'half') : ''}">${i + 1}</i>`; }));
   const top = Math.max(1, c.known, c.learn, c.forgot, c.new, c.unsorted);
-  return head('Прогресс') + picture(c.known, c.known >= g ? 'Ты на вершине' : `до вершины ${words(g - c.known)}`) + `<section class="box">
+  return head('Прогресс') + statBox() + achBox() + `<section class="box"><div class="line"><h2>Все слова</h2><small>${c.known >= g ? 'цель достигнута' : `до цели ${words(g - c.known)}`}</small></div>
     ${[['', 'Знаю', c.known], ['b-learn', 'Учу сейчас', c.learn], ['b-forgot', 'Забыл, надо вспомнить', c.forgot], ['b-rest', 'Новые, ждут очереди', c.new], ['b-rest', 'Ещё не проверены', c.unsorted]].filter((x) => x[2] || !x[0]).map(([k, l, v]) => `<div class="row"><div class="line"><span>${l}</span><b>${v}</b></div><div class="bar"><i class="${k}" style="width:${v / top * 100}%"></i></div></div>`).join('')}</section>
     <section class="box"><h2>${now.toLocaleDateString('ru-RU', { month: 'long' })}</h2><div class="cal">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((d) => `<span>${d}</span>`).join('')}${cells.join('')}</div><small>Закрашен — оба урока, обведён — занимался, но не всё.</small></section>
-    <section class="box"><div class="line"><span>Дней подряд</span><b>${C.streak(S)}</b></div><div class="line"><span>Всего ответов</span><b>${n}</b></div><div class="line"><span>Верных с первого раза</span><b>${n ? Math.round(ok / n * 100) + '%' : 'нет ответов'}</b></div></section>
     ${hard.length ? `<h2>Трудные слова</h2><div class="box list">${hard.map((x) => `<button class="line" data-a="go" data-v="#w-${x.id}"><span><b>${join(x.en)}</b><small>${join(x.ru)}</small></span><span class="tag">${pl(x.err, 'ошибка', 'ошибки', 'ошибок')}</span></button>`).join('')}</div>` : ''}`;
 }
 
@@ -115,7 +134,7 @@ const STEPS = { fresh: ['Новых слов в день', 1, 1, 30], forgot: ['
 function vSet() {
   const sample = S.words.filter((w) => w.sample).length;
   return head('Настройки') + `<section class="box">${Object.entries(STEPS).map(([k, [l]]) => `<div class="line"><span>${l}</span><span class="step"><button class="icon" data-a="step" data-v="${k}" data-d="-1" aria-label="${l}: меньше">${IC.minus}</button><b>${S.set[k]}</b><button class="icon" data-a="step" data-v="${k}" data-d="1" aria-label="${l}: больше">${IC.plus}</button></span></div>`).join('')}</section>
-    <section class="box"><h2>Цвет</h2><div class="cols" style="--ring:var(--ink)">${Object.entries(THEMES).map(([k, n]) => `<button data-theme="${k}" class="${S.set.theme === k ? 'on' : ''}" aria-pressed="${S.set.theme === k}" data-a="theme" data-v="${k}">${Art.mountains(.6, .7)}${n}</button>`).join('')}</div></section>
+    <section class="box"><h2>Цвет</h2><div class="cols" style="--ring:var(--ink)">${Object.entries(THEMES).map(([k, n]) => `<button data-theme="${k}" class="${S.set.theme === k ? 'on' : ''}" aria-pressed="${S.set.theme === k}" data-a="theme" data-v="${k}">${Art.tree(.6, 1)}${n}</button>`).join('')}</div></section>
     <section class="box"><h2>Копия данных</h2><small>Слова лежат только в этом телефоне. Удалишь ярлык, удалятся и они. ${S.lastBackup ? 'Последняя копия: ' + new Date(S.lastBackup).toLocaleDateString('ru-RU') : 'Копии ещё не было'}.</small><button class="btn" data-a="export">Сохранить копию в файл</button><button class="btn" data-a="import">Загрузить копию</button></section>
     ${sample ? `<button class="btn bad" data-a="endTrial">${ui.sure === 'trial' ? 'Точно? Дни и статистика обнулятся' : 'Убрать пробные слова'}</button>` : ''}<p style="text-align:center"><small>Версия ${APP_VERSION}</small></p>`;
 }
@@ -169,7 +188,13 @@ function check() {
 function endScreen(x) {
   const n = x.wrong.length;
   if (x.phase === 'review') app.innerHTML = head('Ошибки', '#today') + `<p>Верно ${x.ok} из ${x.q.length}. Посмотри, где ошибся, и перепроверь себя.</p>${listWrong(x)}<button class="btn main" data-a="retry">Перепроверить ${words(n)}</button>${x.kind === 'check' ? btn('finish', 'Закончить без перепроверки', 'link') : ''}`;
-  else app.innerHTML = head('Готово', '#today') + picture(`${x.ok} из ${x.q.length}`, 'верно с первого раза') + `<section class="box">${n ? `<small>Ошибок: ${n}. Слова с ошибками ещё вернутся.</small>` : '<small>Без ошибок.</small>'}</section>${x.kind === 'l2' && C.needNew(S) ? askNew(C.count(S).new) : ''}<button class="btn main" data-a="go" data-v="#today">На главную</button>`;
+  else {
+    const k = x.kind === 'l2' ? 'st' : 'old', st = C.streak(S), got = x.got || [], a = C.achievements(S).find((y) => !y.day && y.kind === (k === 'st' ? 'fin' : 'old')), left = a ? a.need - a.have : 0;
+    app.innerHTML = head(DONE[x.kind](x.q.length), '#today') + picture(C.count(S).known, `из ${S.set.goal} слов`) + three([[x.ok, 'верно'], [C.totals(S, 7)[k], 'за неделю'], [st, dayWord(st)]])
+      + (got.length ? gotBox(got) : a ? `<section class="box"><div class="line"><b>До ачивки «${a.title}»</b><small>${words(left)}</small></div><div class="bar"><i style="width:${a.have / a.need * 100}%"></i></div></section>` : '')
+      + (n ? `<p class="mut" style="text-align:center">Ошибок: ${n}. Эти слова ещё вернутся.</p>` : '') + (x.kind === 'l2' && C.needNew(S) ? askNew(C.count(S).new) : '')
+      + '<button class="btn main" data-a="go" data-v="#today">На главную</button><button class="btn link" data-a="go" data-v="#stats">Статистика и ачивки</button>';
+  }
 }
 
 /* ---------- копия ---------- */
@@ -195,6 +220,8 @@ $('importFile').onchange = async (e) => {
 const A = {
   go: (v) => go(v),
   start(v) { if (C.start(S, v)) { save(); go('#run-' + v); } },
+  achAll() { ui.ach = !ui.ach; const y = scrollY; render(); scrollTo(0, y); },
+  ach(v) { const a = C.achievements(S).find((x) => x.id === v); toast(a.about + (a.day ? `. Получена ${a.day.split('-').reverse().join('.')}` : '')); },
   more() { ui.limit += 100; $('rows').innerHTML = wordRows(); },
   filter(v) { ui.filter = v; ui.limit = 60; render(); },
   mode(v) { ui.mode = v; render(); },
@@ -220,7 +247,7 @@ const A = {
   endTrial() {
     if (ui.sure !== 'trial') { ui.sure = 'trial'; return render(); }
     S.words = S.words.filter((w) => !w.sample); S.words.forEach((w) => { w.last = w.due = w.round = 0; });
-    Object.assign(S, { days: {}, sess: {}, dayNo: 0, lastDay: '', round: 1, shift: 0 }); save(); toast('Пробные слова убраны'); go('#today');
+    Object.assign(S, { days: {}, sess: {}, ach: {}, dayNo: 0, lastDay: '', round: 1, shift: 0 }); save(); toast('Пробные слова убраны'); go('#today');
   },
   typing() { S.set.typing = !S.set.typing; save(); if (R.state === 'ok' || R.state === 'bad') nextQ(); else { paint('ask', R.w); if (S.set.typing) $('ans').focus(); } },
   introNext() { S.sess[R.kind].ii++; save(); nextQ(); },
@@ -252,11 +279,13 @@ function render() {
   document.body.classList.toggle('run', run); $('tabs').hidden = run;
   $('tabs').innerHTML = TABS.map(([k, t, i]) => `<a href="${k}" class="${k === '#add' ? 'plus' : h === k ? 'on' : ''}" aria-label="${t}" title="${t}">${IC[i]}</a>`).join('');
   if (run && NAME[h.slice(5)]) { openRun(h.slice(5)); return; }
+  const got = C.award(S); // серия дней и цель могут набраться и вне конца урока
+  if (got.length) { save(); toast(got.length > 1 ? `Новых ачивок: ${got.length}` : 'Новая ачивка: ' + C.achievements(S).find((a) => a.id === got[0]).title); }
   app.innerHTML = h.startsWith('#w-') ? vWord(+h.slice(3)) : ({ '#words': vWords, '#add': vAdd, '#stats': vStats, '#set': vSet }[h] || vToday)();
 }
 function paintTheme() {
-  if (S.set.look !== 2) { S.set.look = 2; S.set.theme = 'lavender'; } // новый вид: один раз включаем «Лаванду»
-  const d = document.documentElement; d.dataset.theme = THEMES[S.set.theme] ? S.set.theme : 'lavender';
+  if (S.set.look !== 3) { S.set.look = 3; S.set.theme = 'day'; } // новый вид: один раз включаем «День»
+  const d = document.documentElement; d.dataset.theme = THEMES[S.set.theme] ? S.set.theme : 'day';
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(d).getPropertyValue('--bg').trim();
 }
 /* Высота видимой части: с открытой клавиатурой она меньше, и карточка остаётся посередине свободного места */

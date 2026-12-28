@@ -9,8 +9,8 @@
   const LOW_NEW = 10;        // меньше — просим записать новые
 
   const defaults = () => ({
-    v: 1, words: [], nextId: 1, days: {}, dayNo: 0, lastDay: '', round: 1, sess: {}, shift: 0, lastBackup: '',
-    set: { old: 50, oldBusy: 25, forgot: 10, fresh: 5, goal: 1000, typing: true, theme: 'lavender' }
+    v: 1, words: [], nextId: 1, days: {}, dayNo: 0, lastDay: '', round: 1, sess: {}, shift: 0, lastBackup: '', ach: {},
+    set: { old: 50, oldBusy: 25, forgot: 10, fresh: 5, goal: 1000, typing: true, theme: 'day' }
   });
 
   /* ---------- дни. Новый день начинается в 4 утра, чтобы урок за полночь не терялся ---------- */
@@ -180,7 +180,11 @@
   }
   function endPass(s, x, now) { x.wrong = x.wrong.filter((i) => word(s, i.id)); if (x.wrong.length) x.phase = 'review'; else finish(s, x, now); }
   function startRetry(s, x, rnd) { x.phase = 'retry'; x.retry = order(x.wrong.map((i) => ({ id: i.id, dir: i.dir })), 0, rnd); }
-  function finish(s, x, now) { x.phase = 'done'; touch(s, now)[x.kind] = 1; }
+  function finish(s, x, now) {
+    const r = touch(s, now); x.phase = 'done'; r[x.kind] = 1;
+    if (x.q.length >= 10 && x.ok === x.q.length) r.clean = (r.clean || 0) + 1;
+    x.got = award(s, now);                 // ачивки, полученные за этот урок
+  }
 
   function apply(s, w, good, now) {
     const no = s.dayNo;
@@ -204,11 +208,14 @@
     }
     const rec = touch(s, now), keep = JSON.parse(JSON.stringify(w));
     apply(s, w, good, now);
+    const part = x.kind === 'l2' ? 'st' : 'old', fin = keep.st === 'learn' && w.st === 'known' ? 1 : 0;
+    rec[part] = (rec[part] || 0) + 1; if (fin) rec.fin = (rec.fin || 0) + 1;
     rec.n++; if (good) { rec.ok++; x.ok++; } else x.wrong.push({ id: it.id, dir: it.dir, given: given || '' });
     if (x.kind === 'check') rec.cn = (rec.cn || 0) + 1;
     x.pos++;
     return { undo() {
       Object.keys(w).forEach((k) => delete w[k]); Object.assign(w, keep);
+      rec[part]--; if (fin) rec.fin--;
       rec.n--; if (good) { rec.ok--; x.ok--; } else x.wrong.pop();
       if (x.kind === 'check') rec.cn--;
       x.pos--;
@@ -223,6 +230,48 @@
     while ((s.days[keyOf(d)] || {}).n) { n++; d.setDate(d.getDate() - 1); }
     return n;
   }
+  /* Самая длинная серия дней за всё время */
+  function bestStreak(s) {
+    let best = 0;
+    for (const k of Object.keys(s.days)) {
+      const d = new Date(k + 'T12:00'), has = () => (s.days[keyOf(d)] || {}).n;
+      if (!has()) continue;
+      d.setDate(d.getDate() - 1); if (has()) continue;   // считаем только от начала серии
+      let n = 0; d.setDate(d.getDate() + 1); while (has()) { n++; d.setDate(d.getDate() + 1); }
+      best = Math.max(best, n);
+    }
+    return best;
+  }
+  /* Сумма за последние days дней, без days — за всё время. old — старые слова, st — ответы в изучении, fin — выучено */
+  function totals(s, days, now) {
+    const from = dayDate(s, now); if (days) from.setDate(from.getDate() - days + 1);
+    const k0 = days ? keyOf(from) : '', out = { n: 0, ok: 0, old: 0, st: 0, fin: 0, clean: 0, check: 0 };
+    Object.entries(s.days).forEach(([k, r]) => { if (k >= k0) Object.keys(out).forEach((f) => { out[f] += r[f] || 0; }); });
+    return out;
+  }
+
+  /* ---------- ачивки: [код, что считаем, сколько нужно, название, за что] ---------- */
+  const ACH = [
+    ['old50', 'old', 50, 'Разминка', 'Повтори 50 старых слов'], ['old250', 'old', 250, 'Память ожила', 'Повтори 250 старых слов'],
+    ['old1000', 'old', 1000, 'Тысяча повторов', 'Повтори 1000 старых слов'], ['old5000', 'old', 5000, 'Железная память', 'Повтори 5000 старых слов'],
+    ['day3', 'streak', 3, 'Три дня подряд', 'Занимайся 3 дня подряд'], ['day7', 'streak', 7, 'Неделя подряд', 'Занимайся 7 дней подряд'],
+    ['day30', 'streak', 30, 'Месяц подряд', 'Занимайся 30 дней подряд'], ['day100', 'streak', 100, 'Сто дней подряд', 'Занимайся 100 дней подряд'],
+    ['fin5', 'fin', 5, 'Первая пятёрка', 'Доведи 5 слов до «знаю» в изучении'], ['fin50', 'fin', 50, 'Полсотни', 'Доведи 50 слов до «знаю» в изучении'],
+    ['fin250', 'fin', 250, 'Большой запас', 'Доведи 250 слов до «знаю» в изучении'],
+    ['clean1', 'clean', 1, 'Без ошибок', 'Пройди урок от 10 слов без ошибок'], ['clean10', 'clean', 10, 'Чистая десятка', 'Пройди 10 уроков без ошибок'],
+    ['check', 'check', 1, 'Полный круг', 'Закончи «Проверить все слова»'], ['goal', 'goal', 0, 'Густая крона', 'Дойди до своей цели']
+  ];
+  function achievements(s, now) {
+    const t = { ...totals(s, 0, now), streak: bestStreak(s), goal: count(s).known };
+    return ACH.map(([id, f, n, title, about]) => ({ id, need: n || s.set.goal, have: t[f], kind: f, title, about, day: s.ach[id] || '' }));
+  }
+  /* Записывает новые ачивки и возвращает их коды. Полученная ачивка остаётся навсегда */
+  function award(s, now) {
+    const got = achievements(s, now).filter((a) => !a.day && a.have >= a.need).map((a) => a.id);
+    got.forEach((id) => { s.ach[id] = today(s, now); });
+    return got;
+  }
+
   function validBackup(x) {
     return !!x && x.v === 1 && Array.isArray(x.words) && x.words.every((w) => w && Number.isInteger(w.id) && ['new', 'forgot', 'unsorted', 'learn', 'known'].includes(w.st)
       && ['ru', 'en'].includes(w.dir) && [w.en, w.ru].every((a) => Array.isArray(a) && a.length && a.every((t) => typeof t === 'string')));
@@ -230,13 +279,19 @@
   /* Копия приводится к полному виду: чего нет — берётся по умолчанию */
   function restore(x) {
     const d = defaults(), s = { ...d, ...x, set: { ...d.set, ...(x.set || {}) } };
-    for (const k of ['days', 'sess']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
+    for (const k of ['days', 'sess', 'ach']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
     s.nextId = Math.max(s.nextId || 1, 1 + s.words.reduce((m, w) => Math.max(m, w.id), 0));
+    // до версии 4 старые слова и изучение считались вместе: разделяем там, где это известно точно
+    Object.entries(s.days).forEach(([k, r]) => {
+      if (!r || !r.n || r.old !== undefined || r.st !== undefined) return;
+      const l2 = s.sess.l2 && s.sess.l2.day === k ? s.sess.l2.pos : r.l2 ? null : 0;
+      if (l2 !== null) { r.st = Math.min(l2, r.n); r.old = r.n - r.st; } else if (!r.l1 && !r.check && !r.cn) { r.st = r.n; r.old = 0; }
+    });
     s.words.forEach((w) => ['step', 'last', 'round', 'due', 'miss', 'ok', 'err'].forEach((k) => { w[k] = Number(w[k]) || 0; }));
     return s;
   }
 
   const Core = { LEARN_DAYS, RETURN_DAYS, LOW_NEW, defaults, dayDate, keyOf, today, curNo, dayRec, norm, dist, judge, variants, parseLine, parseList, findSame, addWord, setGroup,
-    count, isBusy, oldSize, plan, live, start, word, current, startRetry, finish, answer, l1Covered, needNew, streak, validBackup, restore, sides };
+    count, isBusy, oldSize, plan, live, start, word, current, startRetry, finish, answer, l1Covered, needNew, streak, bestStreak, totals, achievements, award, validBackup, restore, sides };
   if (typeof module !== 'undefined') module.exports = Core; else root.Core = Core;
 })(this);

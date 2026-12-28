@@ -1,6 +1,6 @@
 // Работа без интернета. При каждом обновлении файлов увеличь номер в VERSION и такой же APP_VERSION в app.js,
 // иначе телефон продолжит показывать старую копию.
-const VERSION = 'slova-v3';
+const VERSION = 'slova-v4';
 const SHELL = ['./', './index.html', './themes.css', './styles.css', './core.js', './scene.js', './app.js', './manifest.webmanifest'];
 const ICONS = ['./icons/icon-192.png', './icons/icon-512.png', './apple-touch-icon.png', './favicon.png']; // без них тоже работает, поэтому ошибка не мешает установке
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap'; // тот же адрес, что в index.html
